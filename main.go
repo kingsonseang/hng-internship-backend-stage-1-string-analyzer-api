@@ -68,6 +68,8 @@ func main() {
 	http.HandleFunc("/strings/filter-by-natural-language", nlFilterHandler)
 	http.HandleFunc("/strings/", specificStringHandler)
 	http.HandleFunc("/openapi", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/x-yaml")
+		w.Header().Set("Access-Control-Allow-Origin", "*") // Add CORS anyway
 		http.ServeFile(w, r, "openapi.yaml")
 	})
 
