@@ -1,0 +1,303 @@
+openapi: 3.0.0
+info:
+  title: String Analyzer API
+  description: RESTful API service that analyzes strings and stores their computed properties
+  version: 1.0.0
+  contact:
+    name: Your Name
+    email: your.email@example.com
+
+servers:
+  - url: http://localhost:8080
+    description: Local development
+  - url: https://your-app.railway.app
+    description: Production
+
+paths:
+  /strings:
+    post:
+      summary: Create and analyze a string
+      description: Analyzes a string and stores its computed properties
+      tags:
+        - Strings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - value
+              properties:
+                value:
+                  type: string
+                  example: "hello world"
+      responses:
+        '201':
+          description: String successfully analyzed and stored
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StringAnalysis'
+        '400':
+          description: Bad request - invalid JSON or missing value field
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict - string already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Unprocessable entity - value is not a string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    
+    get:
+      summary: List all strings with optional filtering
+      description: Returns all stored strings with optional filter parameters
+      tags:
+        - Strings
+      parameters:
+        - name: is_palindrome
+          in: query
+          schema:
+            type: boolean
+          description: Filter by palindrome status
+        - name: min_length
+          in: query
+          schema:
+            type: integer
+          description: Minimum string length
+        - name: max_length
+          in: query
+          schema:
+            type: integer
+          description: Maximum string length
+        - name: word_count
+          in: query
+          schema:
+            type: integer
+          description: Exact word count
+        - name: contains_character
+          in: query
+          schema:
+            type: string
+          description: Must contain this character (case-sensitive)
+      responses:
+        '200':
+          description: List of strings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListResponse'
+        '400':
+          description: Bad request - invalid query parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /strings/{string_value}:
+    get:
+      summary: Get a specific string
+      description: Retrieves a previously analyzed string by its value
+      tags:
+        - Strings
+      parameters:
+        - name: string_value
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The string value to retrieve (URL encoded)
+      responses:
+        '200':
+          description: String found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StringAnalysis'
+        '404':
+          description: String not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    
+    delete:
+      summary: Delete a string
+      description: Removes a string from storage
+      tags:
+        - Strings
+      parameters:
+        - name: string_value
+          in: path
+          required: true
+          schema:
+            type: string
+          description: The string value to delete (URL encoded)
+      responses:
+        '204':
+          description: String successfully deleted
+        '404':
+          description: String not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /strings/filter-by-natural-language:
+    get:
+      summary: Filter strings using natural language
+      description: Filters strings using plain English queries
+      tags:
+        - Strings
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Natural language query
+          examples:
+            palindromic:
+              value: "all single word palindromic strings"
+              summary: Single word palindromes
+            longer:
+              value: "strings longer than 10 characters"
+              summary: Strings by length
+            contains:
+              value: "strings containing the letter z"
+              summary: Contains specific character
+      responses:
+        '200':
+          description: Filtered results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NaturalLanguageResponse'
+        '400':
+          description: Unable to parse query
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    StringAnalysis:
+      type: object
+      properties:
+        id:
+          type: string
+          description: SHA-256 hash of the string
+          example: "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
+        value:
+          type: string
+          description: Original string value
+          example: "hello world"
+        properties:
+          $ref: '#/components/schemas/Properties'
+        created_at:
+          type: string
+          format: date-time
+          description: ISO 8601 timestamp
+          example: "2025-10-22T14:30:00Z"
+    
+    Properties:
+      type: object
+      properties:
+        length:
+          type: integer
+          description: Total number of characters
+          example: 11
+        is_palindrome:
+          type: boolean
+          description: Whether string is a palindrome (case-insensitive)
+          example: false
+        unique_characters:
+          type: integer
+          description: Count of distinct characters
+          example: 8
+        word_count:
+          type: integer
+          description: Number of words
+          example: 2
+        sha256_hash:
+          type: string
+          description: SHA-256 hash (lowercase hex)
+          example: "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
+        character_frequency_map:
+          type: object
+          additionalProperties:
+            type: integer
+          description: Character occurrence counts
+          example:
+            "h": 1
+            "e": 1
+            "l": 3
+            "o": 2
+            " ": 1
+            "w": 1
+            "r": 1
+            "d": 1
+    
+    ListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StringAnalysis'
+        count:
+          type: integer
+          description: Number of items returned
+          example: 5
+        filters_applied:
+          type: object
+          additionalProperties: true
+          description: Applied filter parameters
+          example:
+            is_palindrome: true
+            min_length: 5
+    
+    NaturalLanguageResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/StringAnalysis'
+        count:
+          type: integer
+          example: 3
+        interpreted_query:
+          type: object
+          properties:
+            original:
+              type: string
+              example: "all single word palindromic strings"
+            parsed_filters:
+              type: object
+              additionalProperties: true
+              example:
+                word_count: 1
+                is_palindrome: true
+    
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          description: Error message
+          example: "String already exists"
+
+tags:
+  - name: Strings
+    description: String analysis operations
